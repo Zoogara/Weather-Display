@@ -206,6 +206,23 @@ lvgl:
                 align: CENTER
                 text_align: LEFT
                 text_color: BLACK
+                text: "ESPHome version:"
+                pad_top: 6
+                grid_cell_column_pos: 0
+                grid_cell_row_pos: 6
+            - label: 
+                id: lbl_esphome_version
+                align: CENTER
+                text_align: CENTER
+                text_color: BLACK
+                text: !lambda return std::string(ESPHOME_VERSION);
+                pad_top: 6
+                grid_cell_column_pos: 1
+                grid_cell_row_pos: 6
+            - label:
+                align: CENTER
+                text_align: LEFT
+                text_color: BLACK
                 text: "Boot time:"
                 pad_top: 6
                 grid_cell_column_pos: 0
