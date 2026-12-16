@@ -274,6 +274,10 @@
               icon: "\uF002"
             partlycloudy: 
               icon: "\uF002"
+            partly-cloudy-day:
+              icon: "\uF002"
+            partly-cloudy-night:
+              icon: "\uF086"
             rain: 
               icon: "\uF019"
             rainy: 
@@ -338,6 +342,10 @@
             partly_cloudy: 
               icon: "\uF086"
             partlycloudy: 
+              icon: "\uF086"
+            partly-cloudy-day:
+              icon: "\uF086"
+            partly-cloudy-night:
               icon: "\uF086"
             rain: 
               icon: "\uF019"
