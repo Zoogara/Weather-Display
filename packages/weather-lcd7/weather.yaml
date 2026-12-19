@@ -1,6 +1,40 @@
 # weather-lcd7 package: weather - weather page: current observations, wind rose, Puppet temperature plot, page layout
 
 script:
+  # Fire danger badge: today's rating, or tomorrow's (marked "Tmrw") while today's is blank - BOM drops it
+  # later in the day. "No Rating" is a real answer, not a blank, and hides the badge.
+  - id: script_fire_badge
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: |-
+              auto blank = [](const std::string &v) { return v.empty() || v == "unknown" || v == "unavailable"; };
+              const std::string &v = blank(id(bom_fire).state) ? id(bom_fire_1).state : id(bom_fire).state;
+              return !blank(v) && v != "No Rating";
+          then:
+            - lvgl.label.update:
+                id: lbl_fire
+                text: !lambda |-
+                  const std::string &t = id(bom_fire).state;
+                  if (t.empty() || t == "unknown" || t == "unavailable")
+                    return "Tmrw: " + id(bom_fire_1).state;
+                  return "Fire: " + t;
+                text_color: !lambda |-
+                  const std::string &t = id(bom_fire).state;
+                  const bool tmrw = t.empty() || t == "unknown" || t == "unavailable";
+                  const std::string &c = tmrw ? id(bom_fire_text_1).state : id(bom_fire_text).state;
+                  return lv_color_hex(c.size() == 7 && c[0] == '#' ? strtoul(c.c_str() + 1, nullptr, 16) : 0x000000);
+            - lvgl.widget.update:
+                id: lbl_fire
+                bg_color: !lambda |-
+                  const std::string &t = id(bom_fire).state;
+                  const bool tmrw = t.empty() || t == "unknown" || t == "unavailable";
+                  const std::string &c = tmrw ? id(bom_fire_fill_1).state : id(bom_fire_fill).state;
+                  return lv_color_hex(c.size() == 7 && c[0] == '#' ? strtoul(c.c_str() + 1, nullptr, 16) : 0xFEDD3A);
+            - lvgl.widget.show: lbl_fire
+          else:
+            - lvgl.widget.hide: lbl_fire
   # update all observation fields - called on wake and every minute
   - id: script_obs
     then: 
@@ -256,50 +290,48 @@ text_sensor:
               - lambda: id(satellite_flag) = 1;
               - script.execute: script_satellite_download
 
-  # BOM fire danger rating for today, shown as a badge in BOM's own colours.  Hidden when there is no rating.
+  # BOM fire danger ratings for today and tomorrow, with their badge colours ("#rrggbb" attributes).
+  # What is shown is decided in script_fire_badge.
   - platform: homeassistant
     id: bom_fire
     entity_id: sensor.${bom_prefix}_fire_danger_0
     on_value:
       then:
-        - if:
-            condition:
-              lambda: return !x.empty() && x != "unknown" && x != "unavailable" && x != "No Rating";
-            then:
-              - lvgl.label.update:
-                  id: lbl_fire
-                  text: !lambda |-
-                    return "Fire: " + x;
-              - lvgl.widget.show: lbl_fire
-            else:
-              - lvgl.widget.hide: lbl_fire
-  # badge colours arrive as "#rrggbb" attributes
+        - script.execute: script_fire_badge
   - platform: homeassistant
+    id: bom_fire_fill
     entity_id: sensor.${bom_prefix}_fire_danger_0
     attribute: color_fill
-    id: bom_fire_fill
     on_value:
       then:
-        - if:
-            condition:
-              lambda: return x.size() == 7 && x[0] == '#';
-            then:
-              - lvgl.widget.update:
-                  id: lbl_fire
-                  bg_color: !lambda return lv_color_hex(strtoul(x.c_str() + 1, nullptr, 16));
+        - script.execute: script_fire_badge
   - platform: homeassistant
+    id: bom_fire_text
     entity_id: sensor.${bom_prefix}_fire_danger_0
     attribute: color_text
-    id: bom_fire_text
     on_value:
       then:
-        - if:
-            condition:
-              lambda: return x.size() == 7 && x[0] == '#';
-            then:
-              - lvgl.label.update:
-                  id: lbl_fire
-                  text_color: !lambda return lv_color_hex(strtoul(x.c_str() + 1, nullptr, 16));
+        - script.execute: script_fire_badge
+  - platform: homeassistant
+    id: bom_fire_1
+    entity_id: sensor.${bom_prefix}_fire_danger_1
+    on_value:
+      then:
+        - script.execute: script_fire_badge
+  - platform: homeassistant
+    id: bom_fire_fill_1
+    entity_id: sensor.${bom_prefix}_fire_danger_1
+    attribute: color_fill
+    on_value:
+      then:
+        - script.execute: script_fire_badge
+  - platform: homeassistant
+    id: bom_fire_text_1
+    entity_id: sensor.${bom_prefix}_fire_danger_1
+    attribute: color_text
+    on_value:
+      then:
+        - script.execute: script_fire_badge
 
   # Ecowitt total rain since midnight - updated real time
   - platform: homeassistant
