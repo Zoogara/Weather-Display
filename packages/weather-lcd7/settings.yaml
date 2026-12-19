@@ -481,6 +481,16 @@ lvgl:
                 text_color: RED
                 pad_all: 6
             - label:
+              # BOM warning triangle - only shown while there is at least one current warning (see weather.yaml)
+                text: "\uF071"
+                id: lbl_warning
+                hidden: true
+                align: top_right
+                x: -75
+                y: 0
+                text_color: 0xFFDE21
+                pad_all: 6
+            - label:
               # date and time 
                 id: lbl_datetime
                 align: top_left

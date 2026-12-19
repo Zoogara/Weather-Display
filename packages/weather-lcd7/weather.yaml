@@ -117,6 +117,43 @@ sensor:
     id: sun_elevation
     type: elevation
 
+  # number of current BOM warnings - shows / hides the warning triangle on the header bar
+  - platform: homeassistant
+    id: bom_warnings
+    entity_id: sensor.${bom_prefix}_warnings
+    on_value:
+      then:
+        - if:
+            condition:
+              lambda: return !isnan(x) && x > 0;
+            then:
+              - lvgl.widget.show: lbl_warning
+            else:
+              - lvgl.widget.hide: lbl_warning
+  # BOM forecast maximum UV index for today, coloured on the usual UV scale.  Hidden when BOM has no value.
+  - platform: homeassistant
+    id: bom_uv
+    entity_id: sensor.${bom_prefix}_uv_max_index_0
+    on_value:
+      then:
+        - if:
+            condition:
+              lambda: return !isnan(x);
+            then:
+              - lvgl.label.update:
+                  id: lbl_uv
+                  text:
+                    format: "UV %.0f"
+                    args: [x]
+                  text_color: !lambda |-
+                    if (x < 3) return lv_color_hex(0x3EA72D);
+                    if (x < 6) return lv_color_hex(0xFFF300);
+                    if (x < 8) return lv_color_hex(0xF18B00);
+                    if (x < 11) return lv_color_hex(0xE53210);
+                    return lv_color_hex(0xB567A4);
+              - lvgl.widget.show: lbl_uv
+            else:
+              - lvgl.widget.hide: lbl_uv
   # numeric sensors from BOM
   - platform: homeassistant
     id: bomhumidity
@@ -218,6 +255,51 @@ text_sensor:
               - script.execute: script_radar_download
               - lambda: id(satellite_flag) = 1;
               - script.execute: script_satellite_download
+
+  # BOM fire danger rating for today, shown as a badge in BOM's own colours.  Hidden when there is no rating.
+  - platform: homeassistant
+    id: bom_fire
+    entity_id: sensor.${bom_prefix}_fire_danger_0
+    on_value:
+      then:
+        - if:
+            condition:
+              lambda: return !x.empty() && x != "unknown" && x != "unavailable" && x != "No Rating";
+            then:
+              - lvgl.label.update:
+                  id: lbl_fire
+                  text: !lambda |-
+                    return "Fire: " + x;
+              - lvgl.widget.show: lbl_fire
+            else:
+              - lvgl.widget.hide: lbl_fire
+  # badge colours arrive as "#rrggbb" attributes
+  - platform: homeassistant
+    entity_id: sensor.${bom_prefix}_fire_danger_0
+    attribute: color_fill
+    id: bom_fire_fill
+    on_value:
+      then:
+        - if:
+            condition:
+              lambda: return x.size() == 7 && x[0] == '#';
+            then:
+              - lvgl.widget.update:
+                  id: lbl_fire
+                  bg_color: !lambda return lv_color_hex(strtoul(x.c_str() + 1, nullptr, 16));
+  - platform: homeassistant
+    entity_id: sensor.${bom_prefix}_fire_danger_0
+    attribute: color_text
+    id: bom_fire_text
+    on_value:
+      then:
+        - if:
+            condition:
+              lambda: return x.size() == 7 && x[0] == '#';
+            then:
+              - lvgl.label.update:
+                  id: lbl_fire
+                  text_color: !lambda return lv_color_hex(strtoul(x.c_str() + 1, nullptr, 16));
 
   # Ecowitt total rain since midnight - updated real time
   - platform: homeassistant
@@ -377,6 +459,33 @@ lvgl:
             text_align: CENTER
             width: 180
             text: "-"
+
+        # Fire danger (bottom left of the compass) and UV index (bottom right) - see the BOM sensors above
+        - label:
+            id: lbl_fire
+            x: 18
+            y: 330
+            hidden: true
+            text_font: calibri_13
+            text_color: BLACK
+            bg_color: 0xFEDD3A
+            bg_opa: COVER
+            radius: 4
+            pad_left: 6
+            pad_right: 6
+            pad_top: 3
+            pad_bottom: 3
+            text: ""
+        - label:
+            id: lbl_uv
+            x: 180
+            y: 330
+            width: 70
+            text_align: RIGHT
+            hidden: true
+            text_font: calibri_19
+            text_color: WHITE
+            text: ""
 
     # Observations
         # Icon for current day weather - top left of display
