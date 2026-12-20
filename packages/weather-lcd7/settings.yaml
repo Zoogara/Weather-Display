@@ -490,6 +490,11 @@ lvgl:
                 y: 0
                 text_color: 0xFFDE21
                 pad_all: 6
+                ext_click_area: 12
+                on_short_click:
+                  then:
+                    - script.execute: script_warnings_text
+                    - lvgl.widget.show: warnings_popup
             - label:
               # date and time 
                 id: lbl_datetime
@@ -526,6 +531,24 @@ lvgl:
                     # Long press will close settings and status pop-up
                     - lvgl.widget.hide: status
                     - lambda: id(status_hidden) = true;
+
+      - obj:
+          # BOM warnings pop-up, opened from the header triangle - tap it to close. Scrolls if there are many.
+          id: warnings_popup
+          align: CENTER
+          width: 640
+          height: 300
+          pad_all: 14
+          hidden: true
+          on_short_click:
+            - lvgl.widget.hide: warnings_popup
+          widgets:
+            - label:
+                id: lbl_warnings_text
+                width: 100%
+                text_color: BLACK
+                long_mode: WRAP
+                text: ""
 
       - buttonmatrix:
         # Footer object - just navigation buttons and home button

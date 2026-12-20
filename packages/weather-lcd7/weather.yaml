@@ -1,6 +1,72 @@
 # weather-lcd7 package: weather - weather page: current observations, wind rose, Puppet temperature plot, page layout
 
 script:
+  # Writes one entry per warning into the pop-up: title, area and local expiry time
+  - id: script_warnings_text
+    mode: restart
+    then:
+      - lvgl.label.update:
+          id: lbl_warnings_text
+          text: !lambda |-
+            const std::string &s = id(bom_warning_list).state;
+            // the value of 'key' within one {...} entry; quoted with ' or, if it holds an apostrophe, "
+            auto field = [](const std::string &d, const char *key) {
+              std::string out, tag = std::string("'") + key + "': ";
+              size_t p = d.find(tag);
+              if (p == std::string::npos) return out;
+              p += tag.size();
+              if (p >= d.size() || (d[p] != '\'' && d[p] != '"')) return out;
+              const char q = d[p];
+              for (p++; p < d.size() && d[p] != q; p++) {
+                if (d[p] == '\\' && p + 1 < d.size()) p++;
+                out += d[p];
+              }
+              return out;
+            };
+            // "2026-12-20T09:33:34Z" -> "Sun 20 Dec 8:33 PM" local
+            auto local = [](const std::string &t) {
+              if (t.size() < 19) return std::string();
+              esphome::ESPTime u{};
+              u.year = atoi(t.substr(0, 4).c_str());
+              u.month = atoi(t.substr(5, 2).c_str());
+              u.day_of_month = atoi(t.substr(8, 2).c_str());
+              u.hour = atoi(t.substr(11, 2).c_str());
+              u.minute = atoi(t.substr(14, 2).c_str());
+              u.second = atoi(t.substr(17, 2).c_str());
+              u.recalc_timestamp_utc(false);
+              auto l = esphome::ESPTime::from_epoch_local(u.timestamp);
+              int h = l.hour % 12;
+              if (h == 0) h = 12;
+              char buf[40];
+              snprintf(buf, sizeof(buf), "%s %d:%02d %s", l.strftime("%a %d %b").c_str(), h, l.minute, l.hour >= 12 ? "PM" : "AM");
+              return std::string(buf);
+            };
+            std::string out;
+            size_t start = 0;
+            int depth = 0;
+            char quote = 0;
+            for (size_t i = 0; i < s.size(); i++) {
+              const char c = s[i];
+              if (quote) {
+                if (c == '\\') i++;
+                else if (c == quote) quote = 0;
+              } else if (c == '\'' || c == '"') {
+                quote = c;
+              } else if (c == '{') {
+                if (depth++ == 0) start = i;
+              } else if (c == '}' && depth > 0 && --depth == 0) {
+                const std::string d = s.substr(start, i - start + 1);
+                const std::string title = field(d, "title"), area = field(d, "sub_title");
+                std::string expiry = field(d, "expiry_time");
+                if (expiry.empty()) expiry = field(d, "expires_datetime_utc");
+                if (!out.empty()) out += "\n\n";
+                out += title.empty() ? std::string("Warning") : title;
+                if (!area.empty()) out += " - " + area;
+                if (field(d, "phase") == "cancelled") out += " (cancelled)";
+                if (!local(expiry).empty()) out += "\nExpires " + local(expiry);
+              }
+            }
+            return out.empty() ? std::string("No details available for the current warning.") : out;
   # Fire danger badge: today's rating, or tomorrow's (marked "Tmrw") while today's is blank - BOM drops it
   # later in the day. "No Rating" is a real answer, not a blank, and hides the badge.
   - id: script_fire_badge
@@ -164,6 +230,7 @@ sensor:
               - lvgl.widget.show: lbl_warning
             else:
               - lvgl.widget.hide: lbl_warning
+              - lvgl.widget.hide: warnings_popup
   # BOM forecast maximum UV index for today, coloured on the usual UV scale.  Hidden when BOM has no value.
   - platform: homeassistant
     id: bom_uv
@@ -201,6 +268,14 @@ sensor:
     entity_id: sensor.weather_data
     attribute: sunset
 text_sensor:
+  # the current BOM warnings themselves: a list of dictionaries, which arrives as Python-style text
+  - platform: homeassistant
+    id: bom_warning_list
+    entity_id: sensor.${bom_prefix}_warnings
+    attribute: warnings
+    on_value:
+      then:
+        - script.execute: script_warnings_text
 
   # weather sensors
   # Ecowitt weather station outside temp
