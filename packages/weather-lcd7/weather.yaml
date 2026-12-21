@@ -231,6 +231,7 @@ sensor:
             else:
               - lvgl.widget.hide: lbl_warning
               - lvgl.widget.hide: warnings_popup
+              - lambda: id(warnings_hidden) = true;
   # BOM forecast maximum UV index for today, coloured on the usual UV scale.  Hidden when BOM has no value.
   - platform: homeassistant
     id: bom_uv

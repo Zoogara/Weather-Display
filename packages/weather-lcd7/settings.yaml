@@ -64,6 +64,10 @@ globals:
   - id: status_hidden
     type: bool
     initial_value: "true"
+  # The same for the BOM warnings pop-up; both close after 15 seconds idle (see on_idle in core.yaml)
+  - id: warnings_hidden
+    type: bool
+    initial_value: "true"
   # array for presence sensor activation times, must match lvgl dropdowns
   - id: time_array
     type: std::vector<std::string>
@@ -495,6 +499,7 @@ lvgl:
                   then:
                     - script.execute: script_warnings_text
                     - lvgl.widget.show: warnings_popup
+                    - lambda: id(warnings_hidden) = false;
             - label:
               # date and time 
                 id: lbl_datetime
@@ -542,6 +547,7 @@ lvgl:
           hidden: true
           on_short_click:
             - lvgl.widget.hide: warnings_popup
+            - lambda: id(warnings_hidden) = true;
           widgets:
             - label:
                 id: lbl_warnings_text

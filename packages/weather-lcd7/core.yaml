@@ -273,6 +273,15 @@ lvgl:
           then:
             - lvgl.widget.hide: status
             - lambda: id(status_hidden) = true;
+    - timeout: 15s
+      # the BOM warnings pop-up closes the same way
+      then:
+        if:
+          condition:
+            - lambda: return id(warnings_hidden) == false;
+          then:
+            - lvgl.widget.hide: warnings_popup
+            - lambda: id(warnings_hidden) = true;
 
   # Just the one display - at 800 x 480 that is pleny for memory to handle 
   displays:
