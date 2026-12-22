@@ -1,7 +1,8 @@
 # weather-lcd7 package: weather - weather page: current observations, wind rose, Puppet temperature plot, page layout
 
 script:
-  # Builds the pop-up text: one entry per warning that has not yet expired (title, area, local expiry time),
+  # Builds the pop-up text: one entry per warning that has not yet expired (title, area, local expiry time,
+  # plus BOM's per-district details and next issue time when warning enrichment is on),
   # then shows the header triangle and fills the pop-up, or hides both when nothing is current.
   # BOM's "phase: cancelled" applies to the whole bulletin list entry and a bulletin can mix active and cancelled
   # areas, so it is deliberately not shown.
@@ -19,8 +20,12 @@ script:
               if (p >= d.size() || (d[p] != '\'' && d[p] != '"')) return out;
               const char q = d[p];
               for (p++; p < d.size() && d[p] != q; p++) {
-                if (d[p] == '\\' && p + 1 < d.size()) p++;
-                out += d[p];
+                if (d[p] == '\\' && p + 1 < d.size()) {
+                  p++;
+                  out += d[p] == 'n' ? '\n' : d[p];
+                } else {
+                  out += d[p];
+                }
               }
               return out;
             };
@@ -74,6 +79,10 @@ script:
                 out += title.empty() ? std::string("Warning") : title;
                 if (!area.empty()) out += " - " + area;
                 if (!local(expiry).empty()) out += "\nExpires " + local(expiry);
+                // enrichment (if enabled in the BOM integration): which districts the bulletin is active or cancelled for
+                const std::string details = field(d, "details"), next = field(d, "next_issue");
+                if (!details.empty() && details != area) out += "\n" + details;
+                if (!next.empty()) out += "\nNext: " + next;
               }
             }
             id(warnings_text) = out;
