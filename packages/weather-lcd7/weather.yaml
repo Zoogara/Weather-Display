@@ -103,6 +103,7 @@ script:
   - id: script_fire_badge
     mode: restart
     then:
+      - script.execute: script_fire_ban
       - if:
           condition:
             lambda: |-
@@ -132,6 +133,21 @@ script:
             - lvgl.widget.show: lbl_fire
           else:
             - lvgl.widget.hide: lbl_fire
+  # Total fire ban symbol (flame with a slash) above the fire badge: shown when today's ban is in force, or, while the
+  # badge is showing tomorrow's rating, when tomorrow's is.
+  - id: script_fire_ban
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: |-
+              const std::string &t = id(bom_fire).state;
+              const bool tmrw = t.empty() || t == "unknown" || t == "unavailable";
+              return id(fire_ban_today).state == "Yes" || (tmrw && id(fire_ban_tomorrow).state == "Yes");
+          then:
+            - lvgl.widget.show: lbl_fire_ban
+          else:
+            - lvgl.widget.hide: lbl_fire_ban
   # update all observation fields - called on wake and every minute
   - id: script_obs
     then: 
@@ -439,6 +455,20 @@ text_sensor:
       then:
         - script.execute: script_fire_badge
 
+  # total fire ban for the district, from the Victoria fire danger integration
+  - platform: homeassistant
+    id: fire_ban_today
+    entity_id: sensor.${fire_ban_prefix}_today
+    on_value:
+      then:
+        - script.execute: script_fire_ban
+  - platform: homeassistant
+    id: fire_ban_tomorrow
+    entity_id: sensor.${fire_ban_prefix}_tomorrow
+    on_value:
+      then:
+        - script.execute: script_fire_ban
+
   # Ecowitt total rain since midnight - updated real time
   - platform: homeassistant
     entity_id: sensor.rain_accumulation
@@ -614,6 +644,14 @@ lvgl:
             pad_top: 3
             pad_bottom: 3
             text: ""
+        - label:
+            id: lbl_fire_ban
+            x: 18
+            y: 303
+            hidden: true
+            text_font: mdi_24
+            text_color: 0xE53210
+            text: "\U000F1722"
         - label:
             id: lbl_uv
             x: 180

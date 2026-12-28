@@ -227,6 +227,15 @@ font:
       "\U000F0336", # mdi-lightbulb-outline
       ]
 
+  # total fire ban symbol on the weather page
+  - file: 'https://github.com/Templarian/MaterialDesign-Webfont/raw/v7.4.47/fonts/materialdesignicons-webfont.ttf'
+    id: mdi_24
+    size: 24
+    bpp: 4
+    glyphs: [
+      "\U000F1722", # mdi-fire-off
+      ]
+
   # weather display time and temp
   - file: "fonts/calibri.ttf"
     id: calibri_25
